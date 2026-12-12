@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { RoleType, CurrencyType } from '../types';
 import { useLanguage } from '../context/LanguageContext';
-import { MRU_EXCHANGE_RATE } from '../data/mockData';
+import { TIER_RULES, computeSplit, formatMoney } from '../data/mockData';
 import { 
   Globe, 
   Trash2, 
@@ -13,7 +13,10 @@ import {
   CheckCircle, 
   ChevronRight,
   ChevronLeft,
-  UserCheck
+  UserCheck,
+  Compass,
+  Lock,
+  FlaskConical
 } from 'lucide-react';
 
 interface InteractiveDeviceDemoProps {
@@ -46,13 +49,23 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
   const [validatorQrTime] = useState(48);
   const [isScoutingMode, setIsScoutingMode] = useState(false);
 
-  // Format currency helper
-  const fmt = (usd: number) => {
-    if (currency === 'MRU') {
-      return `${Math.round(usd * MRU_EXCHANGE_RATE).toLocaleString()} MRU`;
-    }
-    return `$${usd.toFixed(2)}`;
+  // Scout State
+  const [scoutTier, setScoutTier] = useState<'Small' | 'Medium' | 'Large'>('Medium');
+  const [scoutActivePosts, setScoutActivePosts] = useState(2);
+  const [scoutGpsClear, setScoutGpsClear] = useState(true);
+  const [scoutSubmitted, setScoutSubmitted] = useState(false);
+
+  // Scout reward preview: tier % of that tier's typical bounty, paid only after verified completion.
+  const scoutTierMap = {
+    Small: { pct: TIER_RULES.small.scoutPct, payout: (TIER_RULES.small.defaultBounty * TIER_RULES.small.scoutPct) / 100 },
+    Medium: { pct: TIER_RULES.medium.scoutPct, payout: (TIER_RULES.medium.defaultBounty * TIER_RULES.medium.scoutPct) / 100 },
+    Large: { pct: TIER_RULES.large.scoutPct, payout: (TIER_RULES.large.defaultBounty * TIER_RULES.large.scoutPct) / 100 },
   };
+
+  // The demo Ksar job ($45, Medium, scouted, standard QC, 2 loads, 3 cleaners) uses the same split as the calculator.
+  const ksarSplit = computeSplit({ totalUSD: ksarGoal, tier: 'medium', scouted: true, validatorPct: 10, loads: 2, cleaners: 3 });
+
+  const fmt = (usd: number) => formatMoney(usd, currency);
 
   const handleFundKsar = () => {
     if (!hasFundedKsar) {
@@ -74,6 +87,7 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
 
   const roleIcons = {
     poster: Globe,
+    scout: Compass,
     cleaner: Trash2,
     driver: Truck,
     validator: ShieldCheck,
@@ -96,6 +110,10 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
           <p className="text-sm sm:text-base md:text-lg text-stone-300 leading-relaxed">
             {t.demo.desc}
           </p>
+          <span className="inline-flex items-center gap-1.5 mt-4 text-[11px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full">
+            <FlaskConical className="w-3.5 h-3.5" />
+            {t.ops.blueprintBadge}
+          </span>
         </div>
 
         <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
@@ -110,7 +128,7 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
                 <button
                   key={role.id}
                   onClick={() => setActiveRole(roleKey)}
-                  className={`w-full text-left rtl:text-right p-4 sm:p-5 rounded-2xl border transition-all flex items-start gap-4 group focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                  className={`w-full text-start p-4 sm:p-5 rounded-2xl border transition-all flex items-start gap-4 group focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
                     isActive
                       ? 'bg-stone-800/90 border-emerald-500 shadow-lg shadow-emerald-950/40'
                       : 'bg-stone-900/60 border-stone-800 hover:bg-stone-800/50 hover:border-stone-700 text-stone-400'
@@ -194,11 +212,11 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
                           alt="Ksar District Alley" 
                           className="w-full h-full object-cover"
                         />
-                        <div className="absolute top-2 left-2 rtl:left-auto rtl:right-2 bg-stone-900/90 text-[10px] font-semibold text-stone-200 px-2 py-0.5 rounded">
-                          Medium Site · ~12 Bags
+                        <div className="absolute top-2 start-2 bg-stone-900/90 text-[10px] font-semibold text-stone-200 px-2 py-0.5 rounded">
+                          {t.demo.poster.siteTag}
                         </div>
-                        <div className="absolute bottom-2 left-2 rtl:left-auto rtl:right-2 bg-stone-950/80 text-[10px] font-mono text-emerald-400 px-1.5 py-0.5 rounded">
-                          18.0924° N, 15.9682° W
+                        <div className="absolute bottom-2 start-2 bg-stone-950/80 text-[10px] font-mono text-emerald-400 px-1.5 py-0.5 rounded">
+                          {t.demo.cleaner.zoneTag}
                         </div>
                       </div>
 
@@ -236,7 +254,7 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
                               : 'bg-emerald-600 hover:bg-emerald-500 text-white'
                           }`}
                         >
-                          {hasFundedKsar ? t.demo.poster.fundedFull : `${t.demo.poster.fundAction} ${fmt(25)}`}
+                          {hasFundedKsar ? t.demo.poster.fundedFull : `${t.demo.poster.fundAction} ${fmt(ksarGoal - 20)}`}
                         </button>
                       </div>
                     </div>
@@ -264,6 +282,121 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
                   </div>
                 )}
 
+                {/* ----------------- SCREEN: SCOUT ----------------- */}
+                {activeRole === 'scout' && (
+                  <div className="flex-1 flex flex-col overflow-y-auto no-scrollbar space-y-2.5">
+                    <div className="flex justify-between items-center pb-2 border-b border-stone-800">
+                      <div>
+                        <h4 className="font-bold text-sm sm:text-base font-['Outfit'] text-white">
+                          {t.demo.scout.title}
+                        </h4>
+                        <p className="text-[10px] sm:text-[11px] text-cyan-400">{t.demo.scout.subtitle}</p>
+                      </div>
+                      <span className="text-[10px] font-mono text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
+                        {scoutActivePosts} / 3 {t.demo.scout.postsCapLabel}
+                      </span>
+                    </div>
+
+                    {/* Live Camera Lock Preview */}
+                    <div className="h-24 bg-stone-800 rounded-xl border border-stone-700 relative overflow-hidden">
+                      <img
+                        src="https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?auto=format&fit=crop&w=500&q=80"
+                        alt="Live Scout Capture"
+                        className="w-full h-full object-cover opacity-80"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-transparent to-stone-950/50" />
+                      <div className="absolute top-2 start-2 flex items-center gap-1 bg-stone-950/80 text-[9px] font-mono text-cyan-300 px-2 py-0.5 rounded border border-cyan-500/30">
+                        <Lock className="w-2.5 h-2.5" />
+                        <span>{t.demo.scout.liveCameraLock}</span>
+                      </div>
+                      <div className="absolute bottom-2 start-2 text-[9px] font-mono text-stone-200">
+                        {t.demo.scout.exifLocked}
+                      </div>
+                    </div>
+
+                    {/* 25m GPS Deduplication Check */}
+                    <div className={`p-2.5 rounded-xl border flex items-center justify-between text-[11px] ${
+                      scoutGpsClear
+                        ? 'bg-emerald-950/40 border-emerald-500/30 text-emerald-300'
+                        : 'bg-amber-950/40 border-amber-500/30 text-amber-300'
+                    }`}>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate font-medium">
+                          {scoutGpsClear ? t.demo.scout.gpsClear : t.demo.scout.gpsDuplicate}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => setScoutGpsClear(!scoutGpsClear)}
+                        className="text-[10px] underline font-semibold shrink-0 px-1"
+                      >
+                        {t.demo.scout.toggleDup}
+                      </button>
+                    </div>
+
+                    {/* Tier Size Selector */}
+                    <div className="bg-stone-800/80 border border-stone-700 rounded-xl p-2.5 space-y-2">
+                      <div className="text-[10px] font-bold text-stone-300 uppercase tracking-wider">
+                        {t.demo.scout.tierLabel}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(['Small', 'Medium', 'Large'] as const).map((tier) => (
+                          <button
+                            key={tier}
+                            onClick={() => setScoutTier(tier)}
+                            className={`py-1.5 px-1 rounded-lg text-[10px] font-bold border transition-all ${
+                              scoutTier === tier
+                                ? 'bg-cyan-600/20 border-cyan-400 text-cyan-200'
+                                : 'bg-stone-900 border-stone-700 text-stone-400 hover:text-stone-200'
+                            }`}
+                          >
+                            <div>{tier === 'Small' ? t.demo.scout.tierSmall : tier === 'Medium' ? t.demo.scout.tierMedium : t.demo.scout.tierLarge}</div>
+                            <div className="font-mono text-[9px] text-cyan-400">{scoutTierMap[tier].pct}%</div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Pending Conditional Payout Tracker */}
+                    <div className="bg-stone-950/80 border border-stone-800 rounded-xl p-2.5 flex items-center justify-between text-xs">
+                      <div>
+                        <div className="text-[10px] text-stone-400">{t.demo.scout.pendingTracker}</div>
+                        <div className="text-[10px] text-stone-500">{t.demo.scout.zeroUpfront}</div>
+                      </div>
+                      <div className="text-end font-mono">
+                        <div className="font-bold text-cyan-400">+{fmt(scoutTierMap[scoutTier].payout)}</div>
+                        <div className="text-[9px] text-stone-400">{scoutTierMap[scoutTier].pct}%</div>
+                      </div>
+                    </div>
+
+                    {/* Submit Action */}
+                    <div className="mt-auto pt-1 space-y-1.5">
+                      <button
+                        onClick={() => {
+                          if (!scoutGpsClear || scoutActivePosts >= 3) return;
+                          setScoutActivePosts((p) => Math.min(3, p + 1));
+                          setScoutSubmitted(true);
+                          setTimeout(() => setScoutSubmitted(false), 3500);
+                        }}
+                        disabled={!scoutGpsClear || scoutActivePosts >= 3}
+                        className={`w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all ${
+                          !scoutGpsClear || scoutActivePosts >= 3
+                            ? 'bg-stone-800 text-stone-500 cursor-not-allowed'
+                            : 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-md'
+                        }`}
+                      >
+                        <Camera className="w-4 h-4 shrink-0" />
+                        <span>{scoutActivePosts >= 3 ? t.demo.scout.capReached : t.demo.scout.submitBtn}</span>
+                      </button>
+                      {scoutSubmitted && (
+                        <div className="text-[10px] text-cyan-300 bg-cyan-950/50 border border-cyan-500/40 rounded-lg p-1.5 text-center">
+                          {t.demo.scout.submittedMsg}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {/* ----------------- SCREEN: CLEANER ----------------- */}
                 {activeRole === 'cleaner' && (
                   <div className="flex-1 flex flex-col overflow-y-auto no-scrollbar space-y-3">
@@ -274,8 +407,8 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
                         </h4>
                         <p className="text-[10px] sm:text-[11px] text-stone-400">{t.demo.cleaner.zoneTag}</p>
                       </div>
-                      <div className="text-right rtl:text-left">
-                        <span className="text-xs font-bold text-emerald-400 font-mono">{fmt(10.20)}</span>
+                      <div className="text-end">
+                        <span className="text-xs font-bold text-emerald-400 font-mono">{fmt(ksarSplit.amt.cleaner)}</span>
                         <div className="text-[9px] text-stone-500">{t.demo.cleaner.poolTag}</div>
                       </div>
                     </div>
@@ -347,7 +480,7 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
                       {cleanerPaidAlert && (
                         <div className="bg-emerald-500/20 border border-emerald-500 text-emerald-300 p-2.5 rounded-lg text-xs flex items-center gap-2 animate-bounce">
                           <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <span>{t.demo.cleaner.paidAlert} ({fmt(10.20)})</span>
+                          <span>{t.demo.cleaner.paidAlert} ({fmt(ksarSplit.perCleaner)})</span>
                         </div>
                       )}
                     </div>
@@ -368,7 +501,7 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
                         </h4>
                         <p className="text-[10px] sm:text-[11px] text-stone-400">{t.demo.driver.truckInfo}</p>
                       </div>
-                      <span className="text-xs font-bold text-amber-400 font-mono">{fmt(20.00)}</span>
+                      <span className="text-xs font-bold text-amber-400 font-mono">{fmt(ksarSplit.amt.driver)}</span>
                     </div>
 
                     {/* Checkpoint Stepper */}
@@ -426,7 +559,7 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
                       ) : (
                         <div className="p-3 bg-emerald-950/40 border border-emerald-500 text-emerald-300 rounded-xl text-xs text-center space-y-1">
                           <div className="font-bold">{t.demo.driver.deliveredDone}</div>
-                          <div className="text-[10px] opacity-90">{t.demo.driver.deliveredNote} ({fmt(20.00)})</div>
+                          <div className="text-[10px] opacity-90">{t.demo.driver.deliveredNote} ({fmt(ksarSplit.amt.driver)})</div>
                         </div>
                       )}
                     </div>
@@ -496,7 +629,7 @@ export const InteractiveDeviceDemo: React.FC<InteractiveDeviceDemoProps> = ({
 
                     <div className="mt-auto pt-1">
                       <div className="bg-purple-950/30 border border-purple-500/30 rounded-lg p-2 text-[10px] text-purple-300 text-center">
-                        {t.demo.validator.commissionNote} ({fmt(9.00)})
+                        {t.demo.validator.commissionNote} ({fmt(ksarSplit.amt.validator)})
                       </div>
                     </div>
                   </div>

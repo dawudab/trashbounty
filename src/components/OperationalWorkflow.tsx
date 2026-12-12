@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { JOB_TIMELINE } from '../data/mockData';
 import { 
+  Camera,
   Lock, 
   Trash2, 
   Truck, 
@@ -8,7 +10,10 @@ import {
   QrCode, 
   ShieldCheck, 
   ArrowRight,
-  ArrowLeft
+  ArrowLeft,
+  PauseCircle,
+  AlertOctagon,
+  XCircle
 } from 'lucide-react';
 
 export const OperationalWorkflow: React.FC = () => {
@@ -16,7 +21,7 @@ export const OperationalWorkflow: React.FC = () => {
   const [activeStep, setActiveStep] = useState(0);
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
 
-  const icons = [Lock, Trash2, Truck, ClipboardCheck, QrCode];
+  const icons = [Camera, Lock, Trash2, Truck, ClipboardCheck, QrCode];
 
   return (
     <section id="workflow" className="py-16 sm:py-24 bg-stone-950 text-stone-100 border-b border-stone-800">
@@ -36,7 +41,7 @@ export const OperationalWorkflow: React.FC = () => {
         </div>
 
         {/* Step Selector Pills - responsive grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5 mb-8 sm:mb-10">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5 mb-8 sm:mb-10">
           {t.workflow.steps.map((item, idx) => {
             const Icon = icons[idx] || Lock;
             const isActive = activeStep === idx;
@@ -143,9 +148,9 @@ export const OperationalWorkflow: React.FC = () => {
                     </div>
 
                     <div className="p-2.5 bg-stone-900 rounded border border-stone-800/80">
-                      <span className="text-stone-500 block text-[10px]">SMART_CONTRACT</span>
+                      <span className="text-stone-500 block text-[10px]">ESCROW_STATE</span>
                       <span className="text-stone-300 text-[11px] sm:text-xs">
-                        Bankily/Masrvi Webhook: SECURE_ESCROW_PENDING
+                        {activeStep === 0 ? 'SCOUT_PIN: 0%_UPFRONT · AWAITING_FUNDING' : activeStep === 3 ? 'DISPOSAL_PROOF: CHECK_IN + FACILITY_TICKET' : 'PILOT_ESCROW_POOL: SECURE_PENDING'}
                       </span>
                     </div>
                   </div>
@@ -155,6 +160,38 @@ export const OperationalWorkflow: React.FC = () => {
             </div>
           );
         })()}
+
+        {/* 11-Step Ordered Job Timeline */}
+        <div className="mt-10 sm:mt-12">
+          <div className="max-w-3xl mb-5">
+            <p className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider mb-1">{t.ops.timelineTag}</p>
+            <h3 className="text-xl sm:text-2xl font-bold text-white font-['Outfit'] mb-1">{t.ops.timelineTitle}</h3>
+            <p className="text-xs sm:text-sm text-stone-400">{t.ops.timelineDesc}</p>
+          </div>
+          <ol className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11 gap-2">
+            {JOB_TIMELINE.map((status, i) => (
+              <li key={status} className="relative bg-stone-900 border border-stone-800 rounded-xl p-2.5">
+                <div className="font-mono text-[10px] font-bold text-emerald-400">{String(i + 1).padStart(2, '0')}</div>
+                <div className="text-[11px] sm:text-xs font-semibold text-stone-200 leading-tight">{t.ops.statuses[status]}</div>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-4 mb-2 text-[11px] text-stone-400 font-mono uppercase tracking-wider">{t.ops.exceptionsLabel}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {t.ops.exceptions.map((ex, i) => {
+              const Icon = [PauseCircle, AlertOctagon, XCircle][i] ?? PauseCircle;
+              return (
+                <div key={ex.name} className="flex items-start gap-2.5 bg-stone-950 border border-dashed border-amber-500/30 rounded-xl p-3">
+                  <Icon className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <span className="font-semibold text-amber-300">{ex.name}</span>
+                    <span className="text-stone-400"> — {ex.desc}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
       </div>
     </section>

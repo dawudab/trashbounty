@@ -22,12 +22,12 @@ export const VettingMatrix: React.FC = () => {
           </p>
         </div>
 
-        {/* 4 Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+        {/* 5 Tiers Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5">
           {t.vetting.tiers.map((tier, idx) => (
             <div
               key={idx}
-              className="bg-stone-950 border border-stone-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-between hover:border-stone-700 transition-colors"
+              className="bg-stone-950 border border-stone-800 rounded-2xl p-5 flex flex-col justify-between hover:border-stone-700 transition-colors"
             >
               <div>
                 {/* Header Badge */}
@@ -39,8 +39,10 @@ export const VettingMatrix: React.FC = () => {
                     idx === 0
                       ? 'bg-emerald-950/60 text-emerald-400 border-emerald-500/30'
                       : idx === 1
-                      ? 'bg-blue-950/60 text-blue-400 border-blue-500/30'
+                      ? 'bg-cyan-950/60 text-cyan-400 border-cyan-500/30'
                       : idx === 2
+                      ? 'bg-blue-950/60 text-blue-400 border-blue-500/30'
+                      : idx === 3
                       ? 'bg-amber-950/60 text-amber-400 border-amber-500/30'
                       : 'bg-purple-950/60 text-purple-400 border-purple-500/30'
                   }`}>

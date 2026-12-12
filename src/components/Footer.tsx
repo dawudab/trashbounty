@@ -1,17 +1,40 @@
 import React from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { Leaf } from 'lucide-react';
+import { Leaf, Globe2 } from 'lucide-react';
 
 interface FooterProps {
   onOpenProspectus: () => void;
+  onOpenCityModal: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onOpenProspectus }) => {
+export const Footer: React.FC<FooterProps> = ({ onOpenProspectus, onOpenCityModal }) => {
   const { t } = useLanguage();
 
   return (
     <footer className="bg-stone-950 text-stone-400 py-12 sm:py-16 border-t border-stone-800 text-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Bring Global Trash Bounties to My City CTA Banner */}
+        <div className="mb-10 sm:mb-12 p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-emerald-950/60 via-stone-900 to-stone-900 border border-emerald-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+          <div className="max-w-2xl">
+            <span className="text-[11px] font-mono font-bold text-emerald-400 uppercase tracking-wider block mb-1">
+              {t.footer.cityCtaTag}
+            </span>
+            <h4 className="text-lg sm:text-2xl font-bold text-white font-['Outfit'] mb-1.5">
+              {t.footer.cityCtaTitle}
+            </h4>
+            <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
+              {t.footer.cityCtaDesc}
+            </p>
+          </div>
+          <button
+            onClick={onOpenCityModal}
+            className="shrink-0 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm inline-flex items-center gap-2 shadow-lg transition-all hover:-translate-y-0.5"
+          >
+            <Globe2 className="w-4 h-4" />
+            <span>{t.footer.cityCtaBtn}</span>
+          </button>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10 mb-10 sm:mb-12">
           
           {/* Brand & Mission */}
@@ -21,7 +44,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenProspectus }) => {
                 <Leaf className="w-4 h-4" />
               </div>
               <span className="font-bold text-lg text-white font-['Outfit']">
-                Nouakchott<span className="text-emerald-400">Bounty</span>
+                Global<span className="text-emerald-400">TrashBounties</span>
               </span>
             </div>
             <p className="text-stone-400 leading-relaxed text-xs">
@@ -74,10 +97,10 @@ export const Footer: React.FC<FooterProps> = ({ onOpenProspectus }) => {
                 {t.footer.contactInquiries}
               </p>
               <a
-                href="mailto:davionbase@gmail.com"
+                href="mailto:jihad@dawud.dev"
                 className="text-stone-300 hover:text-white font-mono text-[11px] block underline"
               >
-                davionbase@gmail.com
+                jihad@dawud.dev
               </a>
             </div>
           </div>

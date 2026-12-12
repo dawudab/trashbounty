@@ -1,184 +1,257 @@
-import { BountyItem, ImpactReceipt, FaqItem } from '../types';
+import { BountyItem, ImpactReceipt, JobStatus, JobTier } from '../types';
 
-export const MRU_EXCHANGE_RATE = 39.5; // 1 USD = 39.5 Mauritanian Ouguiya (MRU)
+/**
+ * Everything in this file is a SYNTHETIC FIXTURE for the interactive pilot blueprint.
+ * No figure here is a live deployed financial guarantee until local partner sign-off and pilot reconciliation.
+ */
+
+export const MRU_EXCHANGE_RATE = 39.5; // 1 USD = 39.5 Mauritanian Ouguiya (MRU), illustrative
+
+export const formatMoney = (usd: number, currency: 'USD' | 'MRU') =>
+  currency === 'MRU' ? `${Math.round(usd * MRU_EXCHANGE_RATE).toLocaleString('en-US')} MRU` : `$${usd.toFixed(2)}`;
+
+/** The 11 ordered job states. Paused / Disputed / Cancelled are exception paths that can branch from any of them. */
+export const JOB_TIMELINE: JobStatus[] = [
+  'reported',
+  'screened',
+  'costed',
+  'funded',
+  'claimed',
+  'cleaned',
+  'picked_up',
+  'accepted_at_disposal',
+  'reviewed',
+  'payout_issued',
+  'payout_settled',
+];
+
+/* ------------------------------------------------------------------ */
+/* 5-role escrow rules                                                 */
+/* ------------------------------------------------------------------ */
+
+export const ESCROW_RULES = {
+  platformPct: 4,
+  oversightCapPct: 20, // Scout % + Validator % may never exceed this
+  validatorMinPct: 10,
+  validatorMaxPct: 17,
+  driverBasePct: 15,
+  driverStepPct: 5,
+  driverMaxPct: 25,
+  offlineGraceMinutes: 15,
+  scoutMaxActiveUnfundedPosts: 3,
+  scoutDedupRadiusM: 25,
+  scoutStrikeLimit: 3,
+} as const;
+
+export const TIER_RULES: Record<
+  JobTier,
+  { scoutPct: number; bagsMin: number; bagsMax: number | null; maxCleaners: number; maxDrivers: number; defaultBounty: number }
+> = {
+  small: { scoutPct: 3, bagsMin: 1, bagsMax: 5, maxCleaners: 3, maxDrivers: 1, defaultBounty: 20 },
+  medium: { scoutPct: 4, bagsMin: 6, bagsMax: 15, maxCleaners: 5, maxDrivers: 2, defaultBounty: 45 },
+  large: { scoutPct: 5, bagsMin: 16, bagsMax: null, maxCleaners: 10, maxDrivers: 3, defaultBounty: 100 },
+};
+
+export const tierForBags = (bags: number): JobTier =>
+  bags <= TIER_RULES.small.bagsMax! ? 'small' : bags <= TIER_RULES.medium.bagsMax! ? 'medium' : 'large';
+
+export interface SplitInput {
+  totalUSD: number;
+  tier: JobTier;
+  scouted: boolean;
+  validatorPct: number;
+  loads: number;
+  cleaners: number;
+}
+
+export interface SplitResult {
+  pct: { platform: number; scout: number; validator: number; driver: number; cleaner: number };
+  amt: { platform: number; scout: number; validator: number; driver: number; cleaner: number };
+  maxValidatorPct: number;
+  loads: number;
+  cleaners: number;
+  perDriver: number;
+  perCleaner: number;
+  sumPct: number;
+  sumAmt: number;
+}
+
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+
+/**
+ * Splits a bounty across the 5 roles. Guarantees:
+ *  - Platform fixed at 4%
+ *  - Scout 0% (direct donor post) or 3% / 4% / 5% by tier
+ *  - Validator ≥ 10%, ≤ 17%, and Scout + Validator ≤ 20%
+ *  - Drivers 15% + 5% per extra load, ≤ 25%
+ *  - Cleaners receive the remainder (always 51%–71%, always the largest share)
+ * Amounts are computed in whole cents; cleaners absorb rounding so the ledger always sums to the bounty.
+ */
+export function computeSplit(input: SplitInput): SplitResult {
+  const r = ESCROW_RULES;
+  const tier = TIER_RULES[input.tier];
+  const scout = input.scouted ? tier.scoutPct : 0;
+  const maxValidatorPct = Math.min(r.validatorMaxPct, r.oversightCapPct - scout);
+  const validator = clamp(Math.round(input.validatorPct), r.validatorMinPct, maxValidatorPct);
+  const loads = clamp(Math.round(input.loads), 1, tier.maxDrivers);
+  const driver = Math.min(r.driverMaxPct, r.driverBasePct + (loads - 1) * r.driverStepPct);
+  const cleaner = 100 - r.platformPct - scout - validator - driver;
+  const cleaners = clamp(Math.round(input.cleaners), 1, tier.maxCleaners);
+
+  const totalCents = Math.round(input.totalUSD * 100);
+  const cents = (p: number) => Math.round((totalCents * p) / 100);
+  const platformC = cents(r.platformPct);
+  const scoutC = cents(scout);
+  const validatorC = cents(validator);
+  const driverC = cents(driver);
+  const cleanerC = totalCents - platformC - scoutC - validatorC - driverC;
+
+  const amt = {
+    platform: platformC / 100,
+    scout: scoutC / 100,
+    validator: validatorC / 100,
+    driver: driverC / 100,
+    cleaner: cleanerC / 100,
+  };
+
+  return {
+    pct: { platform: r.platformPct, scout, validator, driver, cleaner },
+    amt,
+    maxValidatorPct,
+    loads,
+    cleaners,
+    perDriver: amt.driver / loads,
+    perCleaner: amt.cleaner / cleaners,
+    sumPct: r.platformPct + scout + validator + driver + cleaner,
+    sumAmt: (platformC + scoutC + validatorC + driverC + cleanerC) / 100,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Synthetic bounty fixtures                                           */
+/* ------------------------------------------------------------------ */
 
 export const SAMPLE_BOUNTIES: BountyItem[] = [
   {
-    id: 'NKC-2026-081',
+    id: 'NKC-PILOT-02',
     title: 'Ksar District Market Back-Alley',
     district: 'Ksar',
     coordinates: { lat: 18.0924, lng: -15.9682 },
-    size: 'Medium',
+    tier: 'medium',
     targetBountyUSD: 45,
     fundedBountyUSD: 45,
-    status: 'active_cleaning',
-    scoutedBy: 'Fatima Mint Taleb (Val-04)',
-    validatorAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=150&q=80',
-    scoutedDate: 'Today, 08:30 AM',
+    status: 'claimed',
+    scouted: true,
+    scoutedDate: 'Today, 08:30',
     beforeImageUrl: 'https://images.unsplash.com/photo-1611284446314-60a58ac0deb9?auto=format&fit=crop&w=700&q=80',
     stagedImageUrl: 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=700&q=80',
     estimatedBags: 12,
     cleanersAssigned: 4,
     cleanersLimit: 5,
-    driverName: 'Mohamed Lemine (Toyota Hilux)',
-    description: 'Dense collection of plastic bottles and market packaging obstructing pedestrian access behind Marché Capitale extension.',
+    description: 'Plastic bottles and market packaging obstructing pedestrian access behind the market extension.',
   },
   {
-    id: 'NKC-2026-082',
-    title: 'Sebkha Lot 4 Storm Drain Basin',
+    id: 'NKC-PILOT-03',
+    title: 'Sebkha Storm Drain Basin',
     district: 'Sebkha',
     coordinates: { lat: 18.0645, lng: -15.9891 },
-    size: 'Large',
+    tier: 'large',
     targetBountyUSD: 100,
     fundedBountyUSD: 65,
-    status: 'funding',
-    scoutedBy: 'Cheikh Ould Sidi (Val-02)',
-    validatorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80',
-    scoutedDate: 'Yesterday, 04:15 PM',
+    status: 'costed',
+    scouted: true,
+    scoutedDate: 'Yesterday, 16:15',
     beforeImageUrl: 'https://images.unsplash.com/photo-1567095761054-7a02e69e5c43?auto=format&fit=crop&w=700&q=80',
     estimatedBags: 28,
     cleanersAssigned: 0,
     cleanersLimit: 10,
-    description: 'Wind-blown single-use polythene bags and degraded cartons clogging open seasonal drainage conduit near 5ème carrefour.',
+    description: 'Wind-blown polythene bags and degraded cartons clogging an open seasonal drainage channel.',
   },
   {
-    id: 'NKC-2026-083',
+    id: 'NKC-PILOT-01',
     title: 'Tevragh-Zeina Residential Corridor',
     district: 'Tevragh-Zeina',
     coordinates: { lat: 18.1098, lng: -15.9812 },
-    size: 'Small',
-    targetBountyUSD: 20,
-    fundedBountyUSD: 20,
-    status: 'completed',
-    scoutedBy: 'Mariem Kane (Val-07)',
-    validatorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=150&q=80',
+    tier: 'medium',
+    targetBountyUSD: 50,
+    fundedBountyUSD: 50,
+    status: 'payout_settled',
+    scouted: true,
     scoutedDate: '2 days ago',
     beforeImageUrl: 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=700&q=80',
     stagedImageUrl: 'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=700&q=80',
     dumpedImageUrl: 'https://images.unsplash.com/photo-1528323273322-d81458248d40?auto=format&fit=crop&w=700&q=80',
     afterImageUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=700&q=80',
-    estimatedBags: 4,
-    cleanersAssigned: 2,
-    cleanersLimit: 2,
-    driverName: 'Samba Ba (Isuzu 3.5t)',
-    description: 'Corner litter pile cleared and transported to CET de Tevragh Zeina with complete proof of delivery.',
-    impactHash: '0x7e4b9...c319a',
-  },
-  {
-    id: 'NKC-2026-084',
-    title: 'Dar-Naïm Public School Boundary',
-    district: 'Dar-Naïm',
-    coordinates: { lat: 18.1215, lng: -15.9324 },
-    size: 'Medium',
-    targetBountyUSD: 45,
-    fundedBountyUSD: 15,
-    status: 'funding',
-    scoutedBy: 'Abdoulaye Diallo (Val-09)',
-    validatorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80',
-    scoutedDate: '3 hours ago',
-    beforeImageUrl: 'https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?auto=format&fit=crop&w=700&q=80',
-    estimatedBags: 11,
-    cleanersAssigned: 0,
+    estimatedBags: 12,
+    cleanersAssigned: 3,
     cleanersLimit: 5,
-    description: 'Sand dunes mixed with municipal discard along northern exterior school wall creating health risks for children.',
+    description: 'Corner litter pile cleared and handed off at the approved receiving facility with a facility ticket.',
   },
 ];
 
+/* ------------------------------------------------------------------ */
+/* Synthetic, privacy-redacted Impact Receipt                          */
+/* ------------------------------------------------------------------ */
+
+const RECEIPT_SPLIT = computeSplit({ totalUSD: 50, tier: 'medium', scouted: true, validatorPct: 16, loads: 2, cleaners: 3 });
+
 export const SAMPLE_IMPACT_RECEIPT: ImpactReceipt = {
-  receiptId: 'IR-NKC-8921-2026',
-  bountyId: 'NKC-2026-083',
-  locationName: 'Tevragh-Zeina Rue 42 Extension',
-  district: 'Tevragh-Zeina',
-  completedAt: 'October 8, 2026 - 14:22 GMT',
-  donorName: 'Anonymous Sadaqah Foundation (London, UK)',
-  totalFundedUSD: 50.00,
-  totalFundedMRU: 1975.00,
+  receiptId: 'IR-NKC-PILOT-01',
+  jobId: 'NKC-PILOT-01',
+  isSynthetic: true,
+  city: 'Nouakchott',
+  zone: 'Tevragh-Zeina',
+  completedAt: '2026-10-08 14:22 GMT',
+  tier: 'medium',
+  scouted: true,
+  totalFundedUSD: 50,
+  statuses: {
+    work: 'verified_complete',
+    disposal: 'accepted',
+    payout: 'settled',
+  },
   evidence: {
     beforePhoto: 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?auto=format&fit=crop&w=600&q=80',
     stagedPhoto: 'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=600&q=80',
-    landfillPhoto: 'https://images.unsplash.com/photo-1528323273322-d81458248d40?auto=format&fit=crop&w=600&q=80',
+    disposalPhoto: 'https://images.unsplash.com/photo-1528323273322-d81458248d40?auto=format&fit=crop&w=600&q=80',
     afterPhoto: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=600&q=80',
   },
-  breakdown: {
-    cleanersTotalUSD: 27.00,
-    cleanersCount: 3,
-    cleanerWorkers: [
-      { name: 'Amadou S.', phoneMasked: '+222 46••••89', walletType: 'Bankily', amountUSD: 9.00 },
-      { name: 'Ousmane D.', phoneMasked: '+222 36••••12', walletType: 'Masrvi', amountUSD: 9.00 },
-      { name: 'Khadija B.', phoneMasked: '+222 47••••03', walletType: 'Bankily', amountUSD: 9.00 },
-    ],
-    driverTotalUSD: 11.00,
-    driverWorker: {
-      name: 'Omar Souleymane',
-      licenseId: 'PERMIS-B-998231',
-      vehiclePlate: '4928-AA-00',
-      loads: 2,
-      amountUSD: 11.00,
-    },
-    validatorTotalUSD: 10.00,
-    validatorWorker: {
-      name: 'Fatima Mint Taleb',
-      nniMasked: 'NNI-091••••••••4',
-      roleStatus: 'Scouted & Verified (20%)',
-      amountUSD: 10.00,
-    },
-    platformFeeUSD: 2.00,
+  stageTimes: ['10:14', '12:40', '13:58', '14:15'],
+  custody: [
+    { stage: 'staged', bags: 12, refused: 0, capturedAt: '12:40', syncedAt: '12:41' },
+    { stage: 'picked_up', bags: 12, refused: 0, capturedAt: '13:05', syncedAt: '13:19' },
+    { stage: 'accepted', bags: 12, refused: 0, capturedAt: '13:58', syncedAt: '13:58' },
+  ],
+  facilityTicket: {
+    reference: 'RCV-4082',
+    facility: 'CET de Tevragh Zeina',
+    verified: true,
   },
-  landfillVerification: {
-    facility: 'CET de Tevragh Zeina (Centre d\'Enfouissement Technique)',
-    coordinates: '18.1329° N, 15.9388° W',
-    gateTimestamp: '13:58 GMT (Geofence Verified)',
+  payouts: [
+    { role: 'cleaner', percent: RECEIPT_SPLIT.pct.cleaner, amountUSD: RECEIPT_SPLIT.amt.cleaner, recipients: 3, status: 'settled' },
+    { role: 'driver', percent: RECEIPT_SPLIT.pct.driver, amountUSD: RECEIPT_SPLIT.amt.driver, recipients: 1, status: 'settled' },
+    { role: 'validator', percent: RECEIPT_SPLIT.pct.validator, amountUSD: RECEIPT_SPLIT.amt.validator, recipients: 1, status: 'settled' },
+    { role: 'scout', percent: RECEIPT_SPLIT.pct.scout, amountUSD: RECEIPT_SPLIT.amt.scout, recipients: 1, status: 'settled' },
+    { role: 'platform', percent: RECEIPT_SPLIT.pct.platform, amountUSD: RECEIPT_SPLIT.amt.platform, recipients: 0, status: 'retained' },
+  ],
+  ledger: {
+    fundsReceivedUSD: 50,
+    settledOutflowsUSD: 50,
+    approvedUnpaidUSD: 0,
+    unusedHeldUSD: 0,
   },
-  cryptographicSignature: '0x8f2d5c317b901e6a45d04c9e8310ba2b1f862340',
+  timeline: [
+    { status: 'reported', at: '10-06 09:12' },
+    { status: 'screened', at: '10-06 11:40' },
+    { status: 'costed', at: '10-06 12:05' },
+    { status: 'funded', at: '10-07 18:30' },
+    { status: 'claimed', at: '10-08 09:55' },
+    { status: 'cleaned', at: '10-08 12:40' },
+    { status: 'picked_up', at: '10-08 13:05' },
+    { status: 'accepted_at_disposal', at: '10-08 13:58' },
+    { status: 'reviewed', at: '10-08 14:15' },
+    { status: 'payout_issued', at: '10-08 14:18' },
+    { status: 'payout_settled', at: '10-08 14:22' },
+  ],
+  integrityHash: '0x8f2d5c317b901e6a45d04c9e8310ba2b1f862340',
 };
-
-export const FAQ_DATA: FaqItem[] = [
-  {
-    id: 'faq-1',
-    category: 'donors',
-    question: 'How does funding a cleanup qualify as Islamic Charity (Sadaqah / Zakat)?',
-    answer: 'In Islamic tradition, removing harmful objects, dirt, and hazards from the public pathway is an explicit form of Sadaqah (Prophetic tradition: "Removing harm from the road is charity"). Furthermore, our platform directly transfers the dominant majority (51%–71%) of escrowed funds to verified vulnerable workers living below the poverty line via same-day mobile money without intermediary NGO overhead, ensuring Zakat compliance through direct ownership (Tamleek).',
-  },
-  {
-    id: 'faq-2',
-    category: 'donors',
-    question: 'What is the photographic "Chain of Evidence" on the Impact Receipt?',
-    answer: 'Every funded bounty requires four immutable photographic proofs before escrow unlocks: 1) Initial GPS-tagged "Before" photo scouted by the Validator, 2) "Staged Bags" photo proving labor execution within the site perimeter, 3) Landfill photo geofenced inside the municipal CET de Tevragh Zeina, and 4) Final cleared "After" inspection. Donors receive this chain with exact mobile transaction hashes.',
-  },
-  {
-    id: 'faq-3',
-    category: 'workers',
-    question: 'How do Cleaners and Drivers receive pay if they do not have a traditional bank account?',
-    answer: 'Mauritania has widespread adoption of mobile money wallets operated by local commercial banks—specifically Bankily (Banque Populaire de Mauritanie) and Masrvi (BMCI). Cleaners simply link their mobile phone number during SMS onboarding. Once the Validator’s final QR code is scanned, funds disburse immediately into their mobile wallet with zero banking friction.',
-  },
-  {
-    id: 'faq-4',
-    category: 'security',
-    question: 'What stops a "Ghost Worker" from accepting a job, walking away, and collecting pay?',
-    answer: 'Our Time-and-Space geofencing requires the Cleaner\'s smartphone to maintain active GPS inside the 30-meter job boundary. More critically, payouts are released exclusively when workers physically present their device on-site to scan the Validator’s dynamic, single-use QR code at the end of the job. Leaving the area prematurely forfeits your share, which automatically rolls over to the workers who remained.',
-  },
-  {
-    id: 'faq-5',
-    category: 'security',
-    question: 'What stops a driver from dumping trash in the next neighborhood ("Dump & Run")?',
-    answer: 'Drivers are not compensated for travel distance; they are compensated strictly for landfill disposal. The platform locks the driver\'s "Delivered" trigger until the device GPS matches the perimeter coordinates of the official Nouakchott landfill (CET de Tevragh Zeina). The driver must upload a photo of their emptied truck bed inside the facility geofence before the delivery milestone completes.',
-  },
-  {
-    id: 'faq-6',
-    category: 'security',
-    question: 'How is Validator corruption or fake job reporting prevented?',
-    answer: 'Validators undergo strict Tier 4 onboarding (National ID NNI verification, video interview, legal contract, and a 10-job shadowed probationary period). Additionally, the system employs Algorithmic Blind Dispatch so validators cannot cherry-pick specific jobs or coordinate with friends. Every photographic record is publicly viewable by global donors; if discrepancies are flagged, the Validator’s account and staked escrow bond are immediately frozen.',
-  },
-  {
-    id: 'faq-7',
-    category: 'mauritania',
-    question: 'What happens when Mauritanian cellular networks drop or lag in outer districts?',
-    answer: 'We engineered an "Offline Grace Period." If a cleaner or driver temporarily loses 3G/4G connectivity, a 15-minute countdown starts. The worker\'s device logs local cryptographic location timestamps. If reconnection or the final QR scan happens within that 15-minute grace window, their payout entitlement remains intact without unfair technical penalties.',
-  },
-  {
-    id: 'faq-8',
-    category: 'mauritania',
-    question: 'Why start in Nouakchott, and what is the municipal relationship?',
-    answer: 'Nouakchott is one of West Africa\'s most rapidly urbanizing capitals, where desert winds frequently distribute lightweight plastic across major avenues and markets. While municipal trucks manage designated collection hubs, informal dumping in alleys and vacant plots outpaces municipal capacity. This platform complements municipal sanitation by acting as a civic rapid-response brigade that feeds the municipal landfill.',
-  },
-];

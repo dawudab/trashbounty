@@ -130,7 +130,7 @@ export const FaqSection: React.FC = () => {
             {t.faq.contactDesc}
           </p>
           <a
-            href="mailto:davionbase@gmail.com"
+            href="mailto:jihad@dawud.dev"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300"
           >
             <MessageSquare className="w-3.5 h-3.5" />

@@ -1,6 +1,6 @@
 {
-  "name": "Nouakchott Trash Bounty Platform",
-  "description": "A decentralized gig-economy marketplace turning urban cleanup into a profitable civic endeavor and transparent pipeline for global Sadaqah & Zakat in Nouakchott, Mauritania.",
+  "name": "Global Trash Bounties",
+  "description": "A worldwide civic cleanup marketplace turning urban waste into verified local livelihoods and transparent Sadaqah & Zakat impact, launching Phase 1 in Nouakchott, Mauritania.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

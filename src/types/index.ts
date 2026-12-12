@@ -1,6 +1,25 @@
-export type RoleType = 'poster' | 'cleaner' | 'driver' | 'validator';
+export type RoleType = 'poster' | 'scout' | 'cleaner' | 'driver' | 'validator';
 
 export type CurrencyType = 'USD' | 'MRU';
+
+export type JobTier = 'small' | 'medium' | 'large';
+
+/** The 11 ordered states every job moves through, from first report to settled worker pay. */
+export type JobStatus =
+  | 'reported'
+  | 'screened'
+  | 'costed'
+  | 'funded'
+  | 'claimed'
+  | 'cleaned'
+  | 'picked_up'
+  | 'accepted_at_disposal'
+  | 'reviewed'
+  | 'payout_issued'
+  | 'payout_settled';
+
+/** Exception paths a job can enter from any state. */
+export type JobException = 'paused' | 'disputed' | 'cancelled';
 
 export interface BountyItem {
   id: string;
@@ -10,12 +29,11 @@ export interface BountyItem {
     lat: number;
     lng: number;
   };
-  size: 'Small' | 'Medium' | 'Large';
+  tier: JobTier;
   targetBountyUSD: number;
   fundedBountyUSD: number;
-  status: 'scouted' | 'funding' | 'active_cleaning' | 'transporting' | 'completed';
-  scoutedBy: string;
-  validatorAvatar: string;
+  status: JobStatus | JobException;
+  scouted: boolean;
   scoutedDate: string;
   beforeImageUrl: string;
   stagedImageUrl?: string;
@@ -24,42 +42,68 @@ export interface BountyItem {
   estimatedBags: number;
   cleanersAssigned: number;
   cleanersLimit: number;
-  driverName?: string;
   description: string;
-  impactHash?: string;
 }
 
+/** One role's line on a public receipt. Never carries names, phone numbers, plates or wallet IDs. */
+export interface PayoutLine {
+  role: Exclude<RoleType, 'poster'> | 'platform';
+  percent: number;
+  amountUSD: number;
+  recipients: number;
+  status: 'settled' | 'issued' | 'approved_unpaid' | 'retained';
+}
+
+/** A chain-of-custody checkpoint. Capture time (on device) and sync time (on server) are kept apart for offline capture. */
+export interface CustodyCheckpoint {
+  stage: 'staged' | 'picked_up' | 'accepted';
+  bags: number;
+  refused: number;
+  capturedAt: string;
+  syncedAt: string;
+}
+
+/**
+ * Public, privacy-redacted Impact Receipt.
+ * Excludes exact GPS pins, worker names/faces, licence plates, raw proof files and wallet/bank identifiers.
+ */
 export interface ImpactReceipt {
   receiptId: string;
-  bountyId: string;
-  locationName: string;
-  district: string;
+  jobId: string;
+  isSynthetic: boolean;
+  city: string;
+  zone: string;
   completedAt: string;
-  donorName: string;
+  tier: JobTier;
+  scouted: boolean;
   totalFundedUSD: number;
-  totalFundedMRU: number;
+  statuses: {
+    work: 'verified_complete' | 'pending';
+    disposal: 'accepted' | 'partially_refused' | 'pending';
+    payout: 'pending' | 'issued' | 'settled';
+  };
   evidence: {
     beforePhoto: string;
     stagedPhoto: string;
-    landfillPhoto: string;
+    disposalPhoto: string;
     afterPhoto: string;
   };
-  breakdown: {
-    cleanersTotalUSD: number;
-    cleanersCount: number;
-    cleanerWorkers: { name: string; phoneMasked: string; walletType: string; amountUSD: number }[];
-    driverTotalUSD: number;
-    driverWorker: { name: string; licenseId: string; vehiclePlate: string; loads: number; amountUSD: number };
-    validatorTotalUSD: number;
-    validatorWorker: { name: string; nniMasked: string; roleStatus: string; amountUSD: number };
-    platformFeeUSD: number;
-  };
-  landfillVerification: {
+  stageTimes: [string, string, string, string];
+  custody: CustodyCheckpoint[];
+  facilityTicket: {
+    reference: string;
     facility: string;
-    coordinates: string;
-    gateTimestamp: string;
+    verified: boolean;
   };
-  cryptographicSignature: string;
+  payouts: PayoutLine[];
+  ledger: {
+    fundsReceivedUSD: number;
+    settledOutflowsUSD: number;
+    approvedUnpaidUSD: number;
+    unusedHeldUSD: number;
+  };
+  timeline: { status: JobStatus; at: string }[];
+  integrityHash: string;
 }
 
 export interface FaqItem {

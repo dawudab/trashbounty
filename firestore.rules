@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Public "Bring Global Trash Bounties to My City" form: anyone may submit,
+    // nobody may read, edit or delete from the client. Review submissions in the Firebase console.
+    match /cityApplications/{id} {
+      allow create: if request.resource.data.keys().hasOnly([
+                         'fullName','email','phone','cityCountry','roleType','collaboration',
+                         'readinessGates','payoutMethod','budgetScope','challengeDetails',
+                         'language','status','createdAt'])
+                    && request.resource.data.fullName is string
+                    && request.resource.data.fullName.size() > 0 && request.resource.data.fullName.size() <= 200
+                    && request.resource.data.email is string
+                    && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+                    && request.resource.data.cityCountry is string
+                    && request.resource.data.cityCountry.size() > 0 && request.resource.data.cityCountry.size() <= 200
+                    && request.resource.data.challengeDetails is string
+                    && request.resource.data.challengeDetails.size() <= 5000
+                    && request.resource.data.collaboration is string
+                    && request.resource.data.collaboration.size() <= 200
+                    && request.resource.data.readinessGates is list
+                    && request.resource.data.readinessGates.size() <= 10
+                    && request.resource.data.status == 'new'
+                    && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

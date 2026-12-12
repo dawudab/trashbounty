@@ -18,11 +18,13 @@ import { VettingMatrix } from './components/VettingMatrix';
 import { RoadmapSection } from './components/RoadmapSection';
 import { FaqSection } from './components/FaqSection';
 import { ProspectusModal } from './components/ProspectusModal';
+import { BringToCityModal } from './components/BringToCityModal';
 import { Footer } from './components/Footer';
 
 function MainApp() {
   const [currency, setCurrency] = useState<CurrencyType>('USD');
   const [isProspectusOpen, setIsProspectusOpen] = useState<boolean>(false);
+  const [isCityModalOpen, setIsCityModalOpen] = useState<boolean>(false);
   const { isRTL } = useLanguage();
 
   const scrollToEvidence = () => {
@@ -33,12 +35,13 @@ function MainApp() {
   };
 
   return (
-    <div className={`min-h-screen bg-stone-900 text-stone-100 flex flex-col selection:bg-emerald-600 selection:text-white ${isRTL ? 'font-arabic' : ''}`}>
+    <div className={`min-h-screen overflow-x-clip bg-stone-900 text-stone-100 flex flex-col selection:bg-emerald-600 selection:text-white ${isRTL ? 'font-arabic' : ''}`}>
       {/* Decluttered Responsive Navigation Bar */}
       <Navbar
         currency={currency}
         onCurrencyToggle={setCurrency}
         onOpenProspectus={() => setIsProspectusOpen(true)}
+        onOpenCityModal={() => setIsCityModalOpen(true)}
       />
 
       {/* Main Sections */}
@@ -81,12 +84,21 @@ function MainApp() {
       </main>
 
       {/* Footer */}
-      <Footer onOpenProspectus={() => setIsProspectusOpen(true)} />
+      <Footer
+        onOpenProspectus={() => setIsProspectusOpen(true)}
+        onOpenCityModal={() => setIsCityModalOpen(true)}
+      />
 
       {/* Full 6-Page Prospectus Reader Modal */}
       <ProspectusModal
         isOpen={isProspectusOpen}
         onClose={() => setIsProspectusOpen(false)}
+      />
+
+      {/* Bring Global Trash Bounties to My City Modal */}
+      <BringToCityModal
+        isOpen={isCityModalOpen}
+        onClose={() => setIsCityModalOpen(false)}
       />
     </div>
   );

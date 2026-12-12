@@ -91,6 +91,38 @@ export const ThreePillars: React.FC = () => {
 
         </div>
 
+        {/* Plain-language promises for donors and workers */}
+        <div className="mt-8 sm:mt-12 grid lg:grid-cols-5 gap-4">
+          <div className="lg:col-span-2 bg-stone-950 border border-emerald-500/30 rounded-2xl p-5">
+            <div className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider mb-3">{t.ops.donorMsgTag}</div>
+            <ol className="flex flex-col sm:flex-row gap-3">
+              {t.ops.donorSteps.map((step, i) => (
+                <li key={step.title} className="flex-1 flex gap-2.5">
+                  <span className="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                  <div>
+                    <div className="text-sm font-bold text-white">{step.title}</div>
+                    <div className="text-xs text-stone-400 leading-snug">{step.desc}</div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="lg:col-span-3 bg-stone-950 border border-amber-500/30 rounded-2xl p-5">
+            <div className="text-xs font-mono font-bold text-amber-400 uppercase tracking-wider mb-3">{t.ops.workerMsgTag}</div>
+            <ol className="flex flex-col sm:flex-row gap-3">
+              {t.ops.workerSteps.map((step, i) => (
+                <li key={step.title} className="flex-1 flex gap-2.5">
+                  <span className="w-6 h-6 rounded-full bg-amber-600 text-white text-xs font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                  <div>
+                    <div className="text-sm font-bold text-white">{step.title}</div>
+                    <div className="text-xs text-stone-400 leading-snug">{step.desc}</div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+
         {/* Local Nuance Callout */}
         <div className="mt-8 sm:mt-12 bg-stone-800/40 border border-stone-700/60 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3 sm:gap-4">

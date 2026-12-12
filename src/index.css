@@ -12,7 +12,7 @@
 }
 
 [dir="rtl"] .font-display,
-[dir="rtl"] .font-\['Outfit'\] {
+[dir="rtl"] .font-\[\'Outfit\'\] {
   font-family: 'Cairo', sans-serif !important;
   letter-spacing: normal !important;
 }
@@ -34,4 +34,14 @@ input[type=range] {
 /* Mobile responsive touch target safety */
 button, a {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Arabic glyphs inside mono / letter-spaced labels: fall back to Cairo and keep letters joined */
+[dir="rtl"] .font-mono {
+  font-family: 'JetBrains Mono', 'Cairo', monospace;
+}
+[dir="rtl"] .tracking-wider,
+[dir="rtl"] .tracking-wide,
+[dir="rtl"] .tracking-tight {
+  letter-spacing: normal;
 }
